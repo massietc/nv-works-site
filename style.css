@@ -10,3 +10,18 @@
 /* Keep the roof and lights prominent in the new portrait project photos. */
 .config-visual img[src*="starlight-real"]{object-position:50% 19%}.new-project img[src*="stars-"]{object-position:50% 20%}.submit-feedback{margin-top:16px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:rgba(133,64,237,.09)}.submit-feedback .btn{margin-top:12px}.submit-feedback .fine{margin:0}.btn[aria-disabled="true"]{opacity:.65;cursor:wait}
 
+
+/* Direct social contact: compact, accessible links without third-party widgets. */
+.social-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.social-links .social-link,.social-link.chat-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;min-width:44px;padding:10px 12px;margin:0;border:1px solid var(--border);border-radius:10px;background:#ffffff08;color:var(--ink);font-size:.8rem;font-weight:700;line-height:1.2;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.social-link svg{width:20px;height:20px;flex:none}
+.social-link.whatsapp svg{color:#44d986}
+.social-link.instagram svg{color:#d1a1ff}
+.social-link.tiktok svg{color:#faf8fd}
+.social-links .social-link:hover,.social-link.chat-link:hover{background:#a450ff19;border-color:#a450ff;transform:translateY(-2px);color:var(--ink)}
+.social-links .social-link.whatsapp:hover,.social-link.chat-link:hover{border-color:#44d98680;background:#44d98612}
+.footer-grid>div:not(:first-child) .social-links .social-link{display:inline-flex;margin:0;font-size:.77rem;color:var(--ink);overflow-wrap:normal}
+.direct-chat{margin-top:18px;padding-top:18px;border-top:1px solid var(--border)}
+.direct-chat .chat-link{width:100%;min-height:48px;white-space:normal;text-align:center}
+.direct-chat .fine{margin:8px 0 0}
+@media(max-width:420px){.social-links{gap:6px}.social-links .social-link,.footer-grid>div:not(:first-child) .social-links .social-link{padding:10px 8px;font-size:.73rem;gap:5px}.social-link svg{width:18px;height:18px}}
