@@ -11,6 +11,7 @@ if(ctx){
   // Layered, generated deep-space artwork. The small nebula textures are
   // made once, so animation needs no external downloads or video decoding.
   let w=1,h=1,stars=[],frame=0,last=0,clock=0,meteor=null,nextMeteor=3.5;
+  let extraMeteors=[];
   const TAU=Math.PI*2, clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
   const mix=(a,b,t)=>a+(b-a)*t;
   function random(seed){
@@ -74,7 +75,8 @@ if(ctx){
     canvas.width=Math.ceil(w*ratio);canvas.height=Math.ceil(h*ratio);
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     stars=Array.from({length:Math.min(420,Math.max(145,Math.floor(w*h/2900)))},makeStar);
-    meteor=null;nextMeteor=clock+3.5;paint(0);
+    meteor=null;nextMeteor=clock+3.5;
+    resetExtraMeteors();paint(0);
   }
   function cloud(tex,x,y,sx,sy,opacity,angle){
     ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,y);ctx.rotate(angle);
@@ -86,6 +88,57 @@ if(ctx){
     return {x:w*(.12+Math.random()*.58),y:h*(.02+Math.random()*.44),
       vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
       tail:80+Math.random()*75,age:0,life:1.1+Math.random()*.35};
+  }
+  // Five larger, independently staggered shooting stars, behind all page content.
+  function resetExtraMeteors(){
+    extraMeteors=Array.from({length:5},(_,i)=>({next:clock+.65+i*2.25,meteor:null}));
+  }
+  function newExtraMeteor(i){
+    const angle=.42+Math.random()*.25;
+    const life=1.25+Math.random()*.3;
+    const travel=Math.min(w*.48,h*.64,540)*(.85+Math.random()*.15);
+    const dx=Math.cos(angle)*travel,dy=Math.sin(angle)*travel;
+    const left=[.06,.29,.13,.40,.08][i],top=[.18,.37,.53,.21,.69][i];
+    const x=Math.max(8,Math.min(w-dx-12,w*(left+Math.random()*.10)));
+    const y=Math.max(8,Math.min(h-dy-12,h*(top+Math.random()*.07)));
+    return {x,y,vx:dx/life,vy:dy/life,
+      tail:clamp(w*.28,90,225)*(.85+Math.random()*.15),
+      size:2.1+Math.random()*.7,age:0,life};
+  }
+  function paintExtraMeteors(dt){
+    for(let i=0;i<extraMeteors.length;i++){
+      const slot=extraMeteors[i];
+      if(!slot.meteor&&clock>=slot.next)slot.meteor=newExtraMeteor(i);
+      if(!slot.meteor)continue;
+      const m=slot.meteor;
+      m.age+=dt;m.x+=m.vx*dt;m.y+=m.vy*dt;
+      if(m.age>=m.life){
+        slot.meteor=null;slot.next=clock+9.6+Math.random()*1.5;
+        continue;
+      }
+      const a=clamp(m.age/.18)*clamp((m.life-m.age)/.38);
+      const speed=Math.hypot(m.vx,m.vy),tail=m.tail*(.65+.35*clamp(m.age/.28));
+      const tx=m.x-m.vx/speed*tail,ty=m.y-m.vy/speed*tail;
+      ctx.save();ctx.lineCap="round";
+      const outer=ctx.createLinearGradient(tx,ty,m.x,m.y);
+      outer.addColorStop(0,"rgba(125,88,255,0)");
+      outer.addColorStop(.65,"rgba(151,108,255,"+(a*.12)+")");
+      outer.addColorStop(1,"rgba(194,150,255,"+(a*.36)+")");
+      ctx.strokeStyle=outer;ctx.lineWidth=m.size*3.2;
+      ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(m.x,m.y);ctx.stroke();
+      const core=ctx.createLinearGradient(tx,ty,m.x,m.y);
+      core.addColorStop(0,"rgba(163,128,255,0)");
+      core.addColorStop(.38,"rgba(175,146,255,"+(a*.20)+")");
+      core.addColorStop(.78,"rgba(217,192,255,"+(a*.66)+")");
+      core.addColorStop(1,"rgba(255,249,255,"+(a*.98)+")");
+      ctx.strokeStyle=core;ctx.lineWidth=m.size;
+      ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(m.x,m.y);ctx.stroke();
+      const radius=m.size*6;
+      ctx.globalAlpha=a*.9;ctx.drawImage(glow,m.x-radius,m.y-radius,radius*2,radius*2);
+      ctx.globalAlpha=a;ctx.fillStyle="#fff7ff";
+      ctx.beginPath();ctx.arc(m.x,m.y,m.size*.64,0,TAU);ctx.fill();
+      ctx.restore();
+    }
   }
   function paint(dt){
     const moving=!motion.matches&&!document.hidden;
@@ -133,6 +186,7 @@ if(ctx){
           ctx.globalAlpha=a*.6;ctx.drawImage(glow,m.x-8,m.y-8,16,16);ctx.globalAlpha=1;
         }else if(m.age>=m.life){meteor=null;nextMeteor=clock+5.5+Math.random()*5.5}
       }
+      paintExtraMeteors(dt);
     }
   }
   function tick(now){
@@ -143,7 +197,7 @@ if(ctx){
   }
   function start(){
     cancelAnimationFrame(frame);
-    if(motion.matches||document.hidden){meteor=null;paint(0);return}
+    if(motion.matches||document.hidden){meteor=null;resetExtraMeteors();paint(0);return}
     last=performance.now();frame=requestAnimationFrame(tick);
   }
   window.addEventListener("resize",()=>{resize();start()},{passive:true});
