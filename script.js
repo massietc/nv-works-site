@@ -40,6 +40,22 @@ function review(){const picked=getServices();let lines=[[$("#make").value,$("#mo
 function render(focus=false){steps.forEach((p,i)=>p.hidden=i!==step);marks.forEach((m,i)=>{m.classList.toggle("active",i===step);m.classList.toggle("done",i<step);if(i===step)m.setAttribute("aria-current","step");else m.removeAttribute("aria-current")});back.hidden=step===0;next.hidden=step===3;submit.hidden=step!==3; if(step===3)review();if(focus){const heading=$("h2",steps[step]);heading.focus({preventScroll:true});form.scrollIntoView({behavior:motion.matches?"auto":"smooth",block:"start"})}}
 function valid(i){if(i===1&&!getServices().length){error.hidden=false;choices[0].focus();return false}for(const el of $$("input,select,textarea",steps[i])){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false}}return true}
 next.addEventListener("click",()=>{if(valid(step)&&step<3){step++;render(true)}});back.addEventListener("click",()=>{if(step>0){step--;render(true)}});form.addEventListener("change",()=>{update();if(step===3)review()});form.addEventListener("keydown",e=>{if(e.key==="Enter"&&step<3&&e.target.tagName!=="TEXTAREA"&&e.target.tagName!=="BUTTON"){e.preventDefault();next.click()}});
-form.addEventListener("submit",e=>{for(let i=0;i<4;i++){step=i;render();if(!valid(i)){e.preventDefault();render(true);return}}step=3;render();review()});
+const submitStatus=$("#submit-status");
+let sending=false,submitTimer=0;
+function clearSending(){sending=false;clearTimeout(submitTimer);submit.removeAttribute("aria-disabled");submit.textContent="Anfrage absenden ↗";back.disabled=false;submitStatus?.setAttribute("hidden","");}
+window.addEventListener("pageshow",clearSending);
+form.addEventListener("submit",e=>{
+  if(sending){e.preventDefault();return}
+  if(step!==3){e.preventDefault();next.click();return}
+  for(let i=0;i<4;i++){
+    const invalidService=i===1&&!getServices().length;
+    const invalidControl=$("input,select,textarea",steps[i]).find(el=>!el.disabled&&!el.validity.valid);
+    if(invalidService||invalidControl){e.preventDefault();step=i;render(true);valid(i);return}
+  }
+  update();review();
+  sending=true;submit.setAttribute("aria-disabled","true");submit.textContent="Wird gesendet …";back.disabled=true;
+  if(submitStatus){submitStatus.textContent="Bitte warte. Eventuell öffnet sich eine Sicherheitsabfrage von FormSubmit. Deine Anfrage ist erst nach erfolgreicher Übermittlung abgeschlossen.";submitStatus.hidden=false;
+  submitTimer=setTimeout(()=>{if(!sending)return;submitStatus.textContent="Der Versand dauert länger als erwartet. Es liegt noch keine Bestätigung vor. Falls keine Bestätigungsseite erscheint, prüfe bitte deine Verbindung. Du kannst NV Works auch direkt per E-Mail kontaktieren. Bitte vermeide doppelte Anfragen.";submit.textContent="Erneut senden ↗";submit.removeAttribute("aria-disabled");back.disabled=false;sending=false;},20000)}
+});
 form.noValidate=true;update();render();
 })();
