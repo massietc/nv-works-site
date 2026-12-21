@@ -40,22 +40,38 @@ function review(){const picked=getServices();let lines=[[$("#make").value,$("#mo
 function render(focus=false){steps.forEach((p,i)=>p.hidden=i!==step);marks.forEach((m,i)=>{m.classList.toggle("active",i===step);m.classList.toggle("done",i<step);if(i===step)m.setAttribute("aria-current","step");else m.removeAttribute("aria-current")});back.hidden=step===0;next.hidden=step===3;submit.hidden=step!==3; if(step===3)review();if(focus){const heading=$("h2",steps[step]);heading.focus({preventScroll:true});form.scrollIntoView({behavior:motion.matches?"auto":"smooth",block:"start"})}}
 function valid(i){if(i===1&&!getServices().length){error.hidden=false;choices[0].focus();return false}for(const el of $$("input,select,textarea",steps[i])){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false}}return true}
 next.addEventListener("click",()=>{if(valid(step)&&step<3){step++;render(true)}});back.addEventListener("click",()=>{if(step>0){step--;render(true)}});form.addEventListener("change",()=>{update();if(step===3)review()});form.addEventListener("keydown",e=>{if(e.key==="Enter"&&step<3&&e.target.tagName!=="TEXTAREA"&&e.target.tagName!=="BUTTON"){e.preventDefault();next.click()}});
-const submitStatus=$("#submit-status");
-let sending=false,submitTimer=0;
-function clearSending(){sending=false;clearTimeout(submitTimer);submit.removeAttribute("aria-disabled");submit.textContent="Anfrage absenden ↗";back.disabled=false;submitStatus?.setAttribute("hidden","");}
-window.addEventListener("pageshow",clearSending);
-form.addEventListener("submit",e=>{
-  if(sending){e.preventDefault();return}
-  if(step!==3){e.preventDefault();next.click();return}
+const submitStatus=$("#submit-status"),feedback=$("#submit-feedback"),fallback=$("#submit-fallback"),mail=$("#submit-mail");
+let sending=false;
+function setSending(on){sending=on;submit.textContent=on?"Wird gesendet …":"Anfrage absenden ↗";if(on)submit.setAttribute("aria-disabled","true");else submit.removeAttribute("aria-disabled");back.disabled=on}
+function note(message,showFallback=false){feedback.hidden=false;submitStatus.textContent=message;fallback.hidden=!showFallback}
+function buildMail(data){const entries=Object.entries(data).filter(([key,value])=>!key.startsWith("_")&&String(value).trim()).map(([key,value])=>key+": "+value);return "mailto:nvworks1@gmail.com?subject="+encodeURIComponent("Projektanfrage | NV Works")+"&body="+encodeURIComponent("Hallo NV Works,\n\nich möchte folgendes Projekt anfragen:\n\n"+entries.join("\n")+"\n\nViele Grüße")}
+async function postQuote(data,signal){const url=form.action.replace("https://formsubmit.co/","https://formsubmit.co/ajax/");const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(data),signal});if(!response.ok)throw new Error("HTTP "+response.status);const result=await response.json();if(result.success!==true&&result.success!=="true")throw new Error("Keine Versandbestätigung");if(/activat|confirm your email/i.test(String(result.message||"")))throw new Error("Aktivierung erforderlich");return result}
+window.addEventListener("pageshow",()=>{setSending(false)});
+form.addEventListener("change",()=>{if(!sending)feedback.hidden=true});
+form.addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(sending)return;
+  if(step!==3){next.click();return}
   for(let i=0;i<4;i++){
     const invalidService=i===1&&!getServices().length;
-    const invalidControl=$("input,select,textarea",steps[i]).find(el=>!el.disabled&&!el.validity.valid);
-    if(invalidService||invalidControl){e.preventDefault();step=i;render(true);valid(i);return}
+    const invalidControl=$$("input,select,textarea",steps[i]).find(el=>!el.disabled&&!el.validity.valid);
+    if(invalidService||invalidControl){step=i;render(true);valid(i);return}
   }
   update();review();
-  sending=true;submit.setAttribute("aria-disabled","true");submit.textContent="Wird gesendet …";back.disabled=true;
-  if(submitStatus){submitStatus.textContent="Bitte warte. Eventuell öffnet sich eine Sicherheitsabfrage von FormSubmit. Deine Anfrage ist erst nach erfolgreicher Übermittlung abgeschlossen.";submitStatus.hidden=false;
-  submitTimer=setTimeout(()=>{if(!sending)return;submitStatus.textContent="Der Versand dauert länger als erwartet. Es liegt noch keine Bestätigung vor. Falls keine Bestätigungsseite erscheint, prüfe bitte deine Verbindung. Du kannst NV Works auch direkt per E-Mail kontaktieren. Bitte vermeide doppelte Anfragen.";submit.textContent="Erneut senden ↗";submit.removeAttribute("aria-disabled");back.disabled=false;sending=false;},20000)}
+  const data=Object.fromEntries(new FormData(form));
+  if(data._honey)return;
+  mail.href=buildMail(data);
+  setSending(true);
+  note("Deine Anfrage wird übermittelt. Bitte warte kurz …");
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+  try{
+    await postQuote(data,controller.signal);
+    note("Deine Anfrage wurde übermittelt.");
+    location.assign("danke.html");
+  }catch(err){
+    setSending(false);
+    note("Wir haben keine Versandbestätigung erhalten. Deine Angaben bleiben erhalten. Bitte prüfe, ob deine Anfrage bereits angekommen ist. Falls nicht, kannst du sie erneut versuchen oder direkt per E-Mail senden.",true);
+  }finally{clearTimeout(timer)}
 });
 form.noValidate=true;update();render();
 })();
