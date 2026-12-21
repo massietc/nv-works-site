@@ -181,8 +181,14 @@ const submitStatus=$("#submit-status"),feedback=$("#submit-feedback"),fallback=$
 let sending=false;
 function setSending(on){sending=on;submit.textContent=on?"Wird gesendet …":"Anfrage absenden ↗";if(on)submit.setAttribute("aria-disabled","true");else submit.removeAttribute("aria-disabled");back.disabled=on}
 function note(message,showFallback=false){feedback.hidden=false;submitStatus.textContent=message;fallback.hidden=!showFallback}
-function buildMail(data){const entries=Object.entries(data).filter(([key,value])=>!key.startsWith("_")&&String(value).trim()).map(([key,value])=>key+": "+value);return "mailto:nvworks1@gmail.com?subject="+encodeURIComponent("Projektanfrage | NV Works")+"&body="+encodeURIComponent("Hallo NV Works,\n\nich möchte folgendes Projekt anfragen:\n\n"+entries.join("\n")+"\n\nViele Grüße")}
-async function postQuote(data,signal){const url=form.action.replace("https://formsubmit.co/","https://formsubmit.co/ajax/");const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(data),signal});if(!response.ok)throw new Error("HTTP "+response.status);const result=await response.json();if(result.success!==true&&result.success!=="true")throw new Error("Keine Versandbestätigung");if(/activat|confirm your email/i.test(String(result.message||"")))throw new Error("Aktivierung erforderlich");return result}
+function buildMail(data){const entries=Object.entries(data).filter(([key,value])=>!key.startsWith("_")&&key!=="subject"&&String(value).trim()).map(([key,value])=>key+": "+value);return "mailto:nvworks1@gmail.com?subject="+encodeURIComponent("Projektanfrage | NV Works")+"&body="+encodeURIComponent("Hallo NV Works,\n\nich möchte folgendes Projekt anfragen:\n\n"+entries.join("\n")+"\n\nViele Grüße")}
+async function postQuote(data,signal){
+  const response=await fetch(form.action,{method:"POST",headers:{"Accept":"application/json"},body:data,signal,redirect:"error"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const result=await response.json();
+  if(!result||typeof result!=="object"||result.ok===false||result.success===false||Boolean(result.error)||(Array.isArray(result.errors)&&result.errors.length))throw new Error("Keine Versandbestätigung");
+  return result
+}
 window.addEventListener("pageshow",()=>{setSending(false)});
 form.addEventListener("change",()=>{if(!sending)feedback.hidden=true});
 form.addEventListener("submit",async e=>{
@@ -195,16 +201,17 @@ form.addEventListener("submit",async e=>{
     if(invalidService||invalidControl){step=i;render(true);valid(i);return}
   }
   update();review();
-  const data=Object.fromEntries(new FormData(form));
-  if(data._honey)return;
+  const payload=new FormData(form);
+  if(payload.get("_gotcha"))return;
+  const data=Object.fromEntries(payload);
   mail.href=buildMail(data);
   setSending(true);
   note("Deine Anfrage wird übermittelt. Bitte warte kurz …");
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
   try{
-    await postQuote(data,controller.signal);
+    await postQuote(payload,controller.signal);
     note("Deine Anfrage wurde übermittelt.");
-    location.assign("danke.html");
+    location.assign("danke.html?status=uebermittelt");
   }catch(err){
     setSending(false);
     note("Wir haben keine Versandbestätigung erhalten. Deine Angaben bleiben erhalten. Bitte prüfe, ob deine Anfrage bereits angekommen ist. Falls nicht, kannst du sie erneut versuchen oder direkt per E-Mail senden.",true);
