@@ -25,3 +25,11 @@
 .direct-chat .chat-link{width:100%;min-height:48px;white-space:normal;text-align:center}
 .direct-chat .fine{margin:8px 0 0}
 @media(max-width:420px){.social-links{gap:6px}.social-links .social-link,.footer-grid>div:not(:first-child) .social-links .social-link{padding:10px 8px;font-size:.73rem;gap:5px}.social-link svg{width:18px;height:18px}}
+
+/* Keep all three platform icons together in the narrow footer and quote sidebar. */
+.footer-grid .social-links,.form-side .social-links{flex-wrap:nowrap}
+.footer-grid>div:not(:first-child) .social-links .social-link,.form-side .social-links .social-link{width:44px;height:44px;min-width:44px;padding:0}
+.footer-grid .social-links .social-link span,.form-side .social-links .social-link span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.social-link.instagram svg{color:#d9acff}
+.social-link.tiktok svg{color:#fff;filter:drop-shadow(-1px 0 #27d5de) drop-shadow(1px 0 #ef3f76)}
+@media(max-width:480px){.hero .social-links,.contact-card .social-links{flex-wrap:nowrap}.hero .social-links .social-link,.contact-card .social-links .social-link{flex-direction:column;gap:5px;min-width:70px;min-height:58px;padding:8px 10px;font-size:.72rem}}
